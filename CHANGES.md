@@ -28,6 +28,7 @@ dev
 * `DBus` buses are now freed when garbage collected; sd-bus errors while building a message, and unbalanced `(` in signatures, now raise instead of being ignored
 * Update the `Unit` type stubs to systemd 259's `Unit` and `Service` interfaces, and ship `py.typed` so type checkers use them (#71)
 * Document the file descriptor store, `delegate=`, `Unit.SetProperties` and `join_namespaces`, and add `examples/fdstore_counter.py`
+* Fix leaked D-Bus messages, errors and passed file descriptors when `DBus.call_method` or `DBus.get_property` fails
 
 0.15.3
 =====
