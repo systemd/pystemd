@@ -139,7 +139,8 @@ def test_failed_call_does_not_leak():
         with DBus() as bus:
 
             def fail():
-                with pytest.raises(Exception, match="NoSuchMethod"):
+                # dbus-broker's error doesn't name the method: match the type
+                with pytest.raises(DBusBaseError):
                     bus.call_method(
                         b"org.freedesktop.DBus",
                         b"/org/freedesktop/DBus",
