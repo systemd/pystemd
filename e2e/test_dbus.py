@@ -130,3 +130,29 @@ def test_match_signal_keeps_callback_alive():
             pytest.fail("never saw NameOwnerChanged for %r" % name)
 
     assert all(userdata == "my-userdata" for _, userdata in seen)
+
+
+def test_failed_call_does_not_leak():
+    """A failed method call must release its message, including passed fds"""
+    fd = os.open("/dev/null", os.O_RDONLY)
+    try:
+        with DBus() as bus:
+
+            def fail():
+                # dbus-broker's error doesn't name the method: match the type
+                with pytest.raises(DBusBaseError):
+                    bus.call_method(
+                        b"org.freedesktop.DBus",
+                        b"/org/freedesktop/DBus",
+                        b"org.freedesktop.DBus",
+                        b"NoSuchMethod",
+                        [(ord(b"h"), fd)],
+                    )
+
+            fail()
+            before = len(os.listdir("/proc/self/fd"))
+            for _ in range(100):
+                fail()
+            assert len(os.listdir("/proc/self/fd")) == before
+    finally:
+        os.close(fd)
