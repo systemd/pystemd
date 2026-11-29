@@ -313,7 +313,6 @@ def run(
             manager.Manager.Subscribe()
 
         # start the process
-        # pyrefly: ignore [missing-argument]
         unit_start_job = manager.Manager.StartTransientUnit(
             name, b"fail", unit_properties
         )

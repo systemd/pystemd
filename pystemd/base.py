@@ -7,6 +7,7 @@
 #
 from __future__ import annotations
 
+import functools
 import re
 from contextlib import contextmanager
 from types import TracebackType
@@ -175,7 +176,10 @@ class SDInterface(object):
         overwrite_interfaces = getattr(overwrite_method, "overwrite_interfaces", [])
 
         if callable(overwrite_method) and self.interface_name in overwrite_interfaces:
-            return overwrite_method(self.interface_name, *args)
+            impl = getattr(overwrite_method, "_overwrite_impl", None)
+            if impl is None:  # not made by overwrite_interface_method
+                return overwrite_method(self.interface_name, *args)
+            return impl(self.sd_object, self.interface_name, *args)
 
         # There is no overwrite in the sd_object, we should call original method
         # we should call the default method (good enough fpor most cases)
@@ -280,12 +284,29 @@ def meta_interface(interface):
 
 
 def overwrite_interface_method(interface):
-    "This decorator will sign a method to overwrite a method in a interface"
+    """
+    Decorate `func(self, interface_name, *args)`, a method of an SDObject, to
+    replace the method of the same name in `interface`: `obj.Interface.Method(*args)`
+    calls `func(obj, b"interface", *args)`.
+
+    Calling it on the object itself, `obj.Method(*args)`, does the same: the
+    decorated method takes the interface's arguments, without `interface_name`
+    (#120). Stacked for several interfaces, it uses the innermost one there.
+    """
 
     def overwrite(func):
-        overwrite_interfaces = getattr(func, "overwrite_interfaces", [])
-        overwrite_interfaces.append(interface.encode())
-        func.overwrite_interfaces = overwrite_interfaces
-        return func
+        impl = getattr(func, "_overwrite_impl", func)
+        overwrite_interfaces = [
+            *getattr(func, "overwrite_interfaces", []),
+            interface.encode(),
+        ]
+
+        @functools.wraps(impl)
+        def method(self, *args, **kwargs):
+            return impl(self, overwrite_interfaces[0], *args, **kwargs)
+
+        method.overwrite_interfaces = overwrite_interfaces
+        method._overwrite_impl = impl
+        return method
 
     return overwrite

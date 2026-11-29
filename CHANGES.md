@@ -29,6 +29,7 @@ dev
 * Update the `Unit` type stubs to systemd 259's `Unit` and `Service` interfaces, and ship `py.typed` so type checkers use them (#71)
 * Document the file descriptor store, `delegate=`, `Unit.SetProperties` and `join_namespaces`, and add `examples/fdstore_counter.py`
 * Fix leaked D-Bus messages, errors and passed file descriptors when `DBus.call_method` or `DBus.get_property` fails
+* Fix `Manager.StartTransientUnit`, `Manager.SetUnitProperties` and `Unit.SetProperties` called on the object (`manager.StartTransientUnit(...)`, not `manager.Manager.StartTransientUnit(...)`) shifting their arguments and failing with an `AssertionError` (#120)
 
 0.15.3
 =====

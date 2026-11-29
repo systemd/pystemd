@@ -579,3 +579,9 @@ class Unit(SDObject):
     def __enter__(self) -> Unit: ...
     Unit: Unit_Unit
     Service: Unit_Service
+    # the same as Unit.SetProperties
+    def SetProperties(
+        self,
+        runtime: bool,
+        properties: Mapping[str | bytes, Any] | Iterable[tuple[str | bytes, Any]],
+    ) -> None: ...
