@@ -55,3 +55,29 @@ def test_transient_unit_with_dependencies():
 
     # Cleanup
     unit.Unit.Stop(b"replace")
+
+
+def test_overridden_methods_on_the_object():
+    """manager.StartTransientUnit(...) is manager.Manager.StartTransientUnit(...),
+    and the same for SetUnitProperties and Unit.SetProperties (#120)"""
+    if os.geteuid() != 0:
+        pytest.skip("Requires root privileges")
+
+    unit_name = f"test-direct-{int(time.time())}.service".encode()
+    with DBus() as bus, Manager(bus=bus) as manager:
+        job = manager.StartTransientUnit(
+            unit_name,
+            b"fail",
+            {b"ExecStart": [(b"/bin/sleep", (b"/bin/sleep", b"30"), False)]},
+            [],
+        )
+        assert job.startswith(b"/org/freedesktop/systemd1/job/")
+
+        with Unit(unit_name, bus=bus) as unit:
+            try:
+                manager.SetUnitProperties(unit_name, True, {b"CPUWeight": 200})
+                assert unit.Service.CPUWeight == 200
+                unit.SetProperties(True, {b"CPUWeight": 300})
+                assert unit.Service.CPUWeight == 300
+            finally:
+                unit.Unit.Stop(b"replace")

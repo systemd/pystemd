@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 
 from lxml import etree
 
-from pystemd.base import SDObject
+from pystemd.base import SDObject, overwrite_interface_method
 
 
 class TestContextManager(TestCase):
@@ -97,3 +97,49 @@ class TestGetItem(TestCase):
 
     def test_find_method_in_interfaces(self):
         self.assertEqual(self.sd_obj.m(), self.fake_interface.m())
+
+
+class TestOverwriteInterfaceMethod(TestCase):
+    """Methods replaced with overwrite_interface_method (#120)"""
+
+    def setUp(self):
+        class Obj(SDObject):
+            @overwrite_interface_method("org.freebeer.obj1.I1")
+            def meth1(self, interface_name, arg, extra=None):
+                return (interface_name, arg, extra)
+
+            @overwrite_interface_method("org.freebeer.obj1.I1")
+            @overwrite_interface_method("org.freebeer.obj1.I2")
+            def meth2(self, interface_name, arg):
+                return (interface_name, arg)
+
+        xml = etree.fromstring(
+            """<node>
+            <interface name='org.freebeer.obj1.I1'>
+                <method name='meth1'><arg direction="in" type="s"/></method>
+                <method name='meth2'><arg direction="in" type="s"/></method>
+            </interface>
+            <interface name='org.freebeer.obj1.I2'>
+                <method name='meth2'><arg direction="in" type="s"/></method>
+            </interface>
+            </node>"""
+        )
+        self.obj = Obj(b"org.freebeer.obj1", b"path", bus=MagicMock())
+        self.obj.get_introspect_xml = lambda: xml
+        self.obj.load()
+
+    def test_through_the_interface(self):
+        self.assertEqual(self.obj.I1.meth1(b"a"), (b"org.freebeer.obj1.I1", b"a", None))
+
+    def test_on_the_object(self):
+        # it used to take b"a" as interface_name and shift every argument
+        self.assertEqual(self.obj.meth1(b"a"), (b"org.freebeer.obj1.I1", b"a", None))
+        self.assertEqual(
+            self.obj.meth1(b"a", extra=1), (b"org.freebeer.obj1.I1", b"a", 1)
+        )
+
+    def test_stacked(self):
+        self.assertEqual(self.obj.I1.meth2(b"a"), (b"org.freebeer.obj1.I1", b"a"))
+        self.assertEqual(self.obj.I2.meth2(b"a"), (b"org.freebeer.obj1.I2", b"a"))
+        self.assertEqual(self.obj.meth2(b"a"), (b"org.freebeer.obj1.I2", b"a"))
+        self.assertEqual(self.obj.meth2.__name__, "meth2")
