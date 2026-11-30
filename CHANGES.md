@@ -31,6 +31,7 @@ dev
 * Fix leaked D-Bus messages, errors and passed file descriptors when `DBus.call_method` or `DBus.get_property` fails
 * Fix `Manager.StartTransientUnit`, `Manager.SetUnitProperties` and `Unit.SetProperties` called on the object (`manager.StartTransientUnit(...)`, not `manager.Manager.StartTransientUnit(...)`) shifting their arguments and failing with an `AssertionError` (#120)
 * Add `DeviceAllow` to systemd1 KNOWN_UNIT_SIGNATURES (#119); an unknown unit property now raises a `KeyError` that says how to add its signature
+* Ship a PyInstaller hook, so apps frozen with PyInstaller work without adding pystemd's modules to `hiddenimports` (#90)
 
 0.15.3
 =====

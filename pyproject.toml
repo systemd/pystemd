@@ -49,6 +49,10 @@ lint = [
     "pre-commit",
 ]
 
+[project.entry-points.pyinstaller40]
+# PyInstaller hooks, so frozen apps get pystemd's modules (see pystemd/__pyinstaller)
+hook-dirs = "pystemd.__pyinstaller:get_hook_dirs"
+
 [project.urls]
 changelog = "https://github.com/systemd/pystemd/blob/main/CHANGES.md"
 homepage = "https://github.com/systemd/pystemd"

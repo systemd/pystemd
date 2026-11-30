@@ -72,6 +72,7 @@ setup(
         "pystemd.machine1",
         "pystemd.DBus",
         "pystemd.utils",
+        "pystemd.__pyinstaller",
     ],
     ext_modules=external_modules,
     package_data={
