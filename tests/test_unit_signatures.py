@@ -70,16 +70,16 @@ class TestArraySignature(TestCase):
         with self.assertRaisesRegex(TypeError, "str or bytes, not int"):
             pystemd.systemd1.unit_signatures.signature_array({123: 1})
 
-    def test_signature_added_with_str_key(self):
-        # what the workaround in #119 did: str key and value, not bytes
+    def test_added_signature(self):
+        # what the error for an unknown property tells you to do
         signatures = pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES
-        signatures["MyNewProperty"] = "as"
+        signatures[b"MyNewProperty"] = b"as"
         try:
             self.assertEqual(
                 pystemd.systemd1.unit_signatures.signature_array(
-                    {b"MyNewProperty": [b"x"]}
+                    {"MyNewProperty": [b"x"]}
                 )[3],
                 (ord(b"v"), b"as"),
             )
         finally:
-            del signatures["MyNewProperty"]
+            del signatures[b"MyNewProperty"]

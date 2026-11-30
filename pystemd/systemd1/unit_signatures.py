@@ -18,7 +18,7 @@ from pystemd.utils import x2char_star
 # function (name, value) -> (name, signature, value) that converts it to
 # another property (e.g. RuntimeMaxSec in seconds -> RuntimeMaxUSec).
 # Union, not |: distro packages also run on Python 3.9.
-UnitSignature = Union[bytes, str, Callable[[bytes, Any], tuple[bytes, bytes, Any]]]
+UnitSignature = Union[bytes, Callable[[bytes, Any], tuple[bytes, bytes, Any]]]
 
 # This is where we add the units and signatures, we steal most of this from
 # https://github.com/systemd/systemd/tree/master/src/core/ any of the dbus-*.c
@@ -28,7 +28,7 @@ UnitSignature = Union[bytes, str, Callable[[bytes, Any], tuple[bytes, bytes, Any
 # the signatute) or a callable that returns a tuple of key, signature, value.
 # please note that this is not recursive.
 
-KNOWN_UNIT_SIGNATURES: dict[bytes | str, UnitSignature] = {
+KNOWN_UNIT_SIGNATURES: dict[bytes, UnitSignature] = {
     b"Service": b"s",
     b"Requires": b"as",
     b"Requisite": b"as",
@@ -427,11 +427,10 @@ class UnknownUnitPropertyError(KeyError):
 
 
 def _signature(prop_name: bytes) -> UnitSignature:
-    """The KNOWN_UNIT_SIGNATURES entry for `prop_name` (bytes), also found if
-    it was added with a str key."""
-    name = prop_name.decode(errors="replace")
-    signature = KNOWN_UNIT_SIGNATURES.get(prop_name) or KNOWN_UNIT_SIGNATURES.get(name)
+    """The KNOWN_UNIT_SIGNATURES entry for `prop_name`."""
+    signature = KNOWN_UNIT_SIGNATURES.get(prop_name)
     if signature is None:
+        name = prop_name.decode(errors="replace")
         raise UnknownUnitPropertyError(
             f"pystemd doesn't know the D-Bus type of unit property {name!r}: add "
             f"it with pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES"
@@ -461,7 +460,6 @@ def signature_array(
 
         if callable(signature):
             prop_name, signature, prop_value = signature(prop_name, prop_value)
-        signature = x2char_star(signature)
 
         args += [(ord(b"r"), b"sv"), (ord(b"s"), prop_name)]
         args += [(ord(b"v"), signature)]
