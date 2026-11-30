@@ -6,9 +6,19 @@
 # the root directory of this source tree.
 #
 
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, Union
 
 from pystemd.dbuslib import apply_signature
 from pystemd.utils import x2char_star
+
+# What KNOWN_UNIT_SIGNATURES maps a property to: its D-Bus signature, or a
+# function (name, value) -> (name, signature, value) that converts it to
+# another property (e.g. RuntimeMaxSec in seconds -> RuntimeMaxUSec).
+# Union, not |: distro packages also run on Python 3.9.
+UnitSignature = Union[bytes, Callable[[bytes, Any], tuple[bytes, bytes, Any]]]
 
 # This is where we add the units and signatures, we steal most of this from
 # https://github.com/systemd/systemd/tree/master/src/core/ any of the dbus-*.c
@@ -18,7 +28,7 @@ from pystemd.utils import x2char_star
 # the signatute) or a callable that returns a tuple of key, signature, value.
 # please note that this is not recursive.
 
-KNOWN_UNIT_SIGNATURES = {
+KNOWN_UNIT_SIGNATURES: dict[bytes, UnitSignature] = {
     b"Service": b"s",
     b"Requires": b"as",
     b"Requisite": b"as",
@@ -225,6 +235,7 @@ KNOWN_UNIT_SIGNATURES = {
     b"LimitRTTIME": b"t",
     b"LimitRTTIMESoft": b"t",
     # cgroup
+    b"DeviceAllow": b"a(ss)",  # [(device path or class, "r" / "w" / "m")], #119
     b"DevicePolicy": b"s",
     b"Slice": b"s",
     b"Delegate": b"b",
@@ -408,7 +419,30 @@ KNOWN_UNIT_SIGNATURES = {
 }
 
 
-def signature_array(properties):
+class UnknownUnitPropertyError(KeyError):
+    """A unit property missing from KNOWN_UNIT_SIGNATURES (still a KeyError)."""
+
+    def __str__(self) -> str:
+        return str(self.args[0])  # KeyError would show the repr of the message
+
+
+def _signature(prop_name: bytes) -> UnitSignature:
+    """The KNOWN_UNIT_SIGNATURES entry for `prop_name`."""
+    try:
+        return KNOWN_UNIT_SIGNATURES[prop_name]
+    except KeyError:
+        name = prop_name.decode(errors="replace")
+        raise UnknownUnitPropertyError(
+            f"pystemd doesn't know the D-Bus type of unit property {name!r}: add "
+            f"it with pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES"
+            f'[b"{name}"] = b"<signature>" (see `busctl introspect '
+            f"org.freedesktop.systemd1 <unit path>`), and please open an issue"
+        ) from None
+
+
+def signature_array(
+    properties: Mapping[str | bytes, Any] | Iterable[tuple[str | bytes, Any]],
+) -> list[tuple[int, Any]]:
     """
     Encode `properties`, a dict or an iterable of (name, value) pairs, as a
     D-Bus a(sv), using each property's type from KNOWN_UNIT_SIGNATURES.
@@ -416,8 +450,13 @@ def signature_array(properties):
     args = [(ord(b"a"), b"(sv)")]
     items = properties.items() if hasattr(properties, "items") else properties
     for prop_name, prop_value in items:
+        if not isinstance(prop_name, (str, bytes)):
+            raise TypeError(
+                f"unit property names are str or bytes, not "
+                f"{type(prop_name).__name__}: {prop_name!r}"
+            )
         prop_name = x2char_star(prop_name)
-        signature = KNOWN_UNIT_SIGNATURES[prop_name]
+        signature = _signature(prop_name)
 
         if callable(signature):
             prop_name, signature, prop_value = signature(prop_name, prop_value)

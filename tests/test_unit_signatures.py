@@ -38,3 +38,48 @@ class TestArraySignature(TestCase):
                 {"CPUWeight": 200, b"PrivateTmp": True}
             ),
         )
+
+    def test_device_allow(self):
+        # #119
+        self.assertEqual(
+            pystemd.systemd1.unit_signatures.signature_array(
+                {"DeviceAllow": [(b"/dev/null", b"rw")]}
+            ),
+            [
+                (ord(b"a"), b"(sv)"),
+                (ord(b"r"), b"sv"),
+                (ord(b"s"), b"DeviceAllow"),
+                (ord(b"v"), b"a(ss)"),
+                (ord(b"a"), b"(ss)"),
+                (ord(b"r"), b"ss"),
+                (ord(b"s"), b"/dev/null"),
+                (ord(b"s"), b"rw"),
+                (-1, None),
+                (-1, None),
+                (-1, None),
+                (-1, None),
+                (-1, None),
+            ],
+        )
+
+    def test_unknown_property(self):
+        with self.assertRaisesRegex(KeyError, "NotAProperty.*KNOWN_UNIT_SIGNATURES"):
+            pystemd.systemd1.unit_signatures.signature_array({"NotAProperty": 1})
+
+    def test_property_name_not_a_string(self):
+        with self.assertRaisesRegex(TypeError, "str or bytes, not int"):
+            pystemd.systemd1.unit_signatures.signature_array({123: 1})
+
+    def test_added_signature(self):
+        # what the error for an unknown property tells you to do
+        signatures = pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES
+        signatures[b"MyNewProperty"] = b"as"
+        try:
+            self.assertEqual(
+                pystemd.systemd1.unit_signatures.signature_array(
+                    {"MyNewProperty": [b"x"]}
+                )[3],
+                (ord(b"v"), b"as"),
+            )
+        finally:
+            del signatures[b"MyNewProperty"]
