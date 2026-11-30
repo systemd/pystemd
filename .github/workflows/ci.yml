@@ -20,7 +20,9 @@ jobs:
     - name: update APT
       run: sudo apt-get update
     - name: Install dependencies
-      run: sudo apt-get install -y libsystemd-dev
+      # libxml2/libxslt: lxml has no wheels for every Python we test (e.g.
+      # free-threaded ones), and then has to be built from source
+      run: sudo apt-get install -y libsystemd-dev libxml2-dev libxslt1-dev
     - name: Install environment
       run: uv sync --all-extras --dev
 
@@ -68,7 +70,9 @@ jobs:
     - name: update APT
       run: sudo apt-get update
     - name: Install dependencies
-      run: sudo apt-get install -y libsystemd-dev
+      # libxml2/libxslt: lxml has no wheels for every Python we test (e.g.
+      # free-threaded ones), and then has to be built from source
+      run: sudo apt-get install -y libsystemd-dev libxml2-dev libxslt1-dev
     
     - name: install environment
       run: uv sync --all-extras --dev
