@@ -419,11 +419,9 @@ class UnknownUnitPropertyError(KeyError):
 def _signature(prop_name):
     """The KNOWN_UNIT_SIGNATURES entry for `prop_name` (bytes), also found if
     it was added with a str key."""
-    signature = KNOWN_UNIT_SIGNATURES.get(prop_name)
+    name = prop_name.decode(errors="replace")
+    signature = KNOWN_UNIT_SIGNATURES.get(prop_name) or KNOWN_UNIT_SIGNATURES.get(name)
     if signature is None:
-        signature = KNOWN_UNIT_SIGNATURES.get(prop_name.decode())
-    if signature is None:
-        name = prop_name.decode()
         raise UnknownUnitPropertyError(
             f"pystemd doesn't know the D-Bus type of unit property {name!r}: add "
             f"it with pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES"
@@ -441,6 +439,11 @@ def signature_array(properties):
     args = [(ord(b"a"), b"(sv)")]
     items = properties.items() if hasattr(properties, "items") else properties
     for prop_name, prop_value in items:
+        if not isinstance(prop_name, (str, bytes)):
+            raise TypeError(
+                f"unit property names are str or bytes, not "
+                f"{type(prop_name).__name__}: {prop_name!r}"
+            )
         prop_name = x2char_star(prop_name)
         signature = _signature(prop_name)
 
