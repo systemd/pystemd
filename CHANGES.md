@@ -6,6 +6,15 @@ the one you find pypi, but its the one in development.
 
 dev
 =====
+
+0.16.0
+=====
+Behaviour changes to check when upgrading:
+* `DbusMessage.get_path()`, `get_interface()`, `get_member()`, `get_destination()` and `get_sender()` return `None` for a header field the message lacks (they used to crash the interpreter)
+* `DBus.match_signal` no longer sets a `metadata` attribute on the callback
+* Using a closed `DBus` raises `DBusError` (it used to corrupt memory); sd-bus errors while building a message, and unbalanced `(` in signatures, raise instead of being ignored
+
+Changes:
 * Fix `pystemd.run(wait=True)` / `wait_for_activation=True` hanging forever on hosts where no other client is subscribed to systemd signals
 * Fix `pystemd.run` missing unit state changes when several D-Bus signals arrive at once
 * Fix `pystemd.futures` on Python 3.14+, where the default multiprocessing start method is no longer fork

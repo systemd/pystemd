@@ -63,7 +63,7 @@ else:
 
 setup(
     name="pystemd",
-    version="0.15.3",
+    version="0.16.0",
     author="Alvaro Leiva Geisse",
     author_email="aleivag@gmail.com",
     packages=[
