@@ -127,6 +127,71 @@ Out[19]: b'kvm'
 
 ```
 
+Start, stop, enable and disable units
+-------------------------------------
+
+The usual `systemctl` commands are methods of the unit (start, stop...) or of
+the manager (enable, disable...):
+
+| systemctl | pystemd |
+|---|---|
+| `start myapp.service` | `unit.Unit.Start("replace")`, or `manager.Manager.StartUnit("myapp.service", "replace")` |
+| `stop myapp.service` | `unit.Unit.Stop("replace")` |
+| `restart myapp.service` | `unit.Unit.Restart("replace")` |
+| `reload myapp.service` | `unit.Unit.Reload("replace")` |
+| `is-active myapp.service` | `unit.Unit.ActiveState` |
+| `enable myapp.service` | `manager.Manager.EnableUnitFiles(["myapp.service"], False, True)`, then `manager.Manager.Reload()` |
+| `disable myapp.service` | `manager.Manager.DisableUnitFiles(["myapp.service"], False)`, then `manager.Manager.Reload()` |
+| `is-enabled myapp.service` | `manager.Manager.GetUnitFileState("myapp.service")` |
+| `mask myapp.service` | `manager.Manager.MaskUnitFiles(["myapp.service"], False, False)`, then `manager.Manager.Reload()` |
+| `unmask myapp.service` | `manager.Manager.UnmaskUnitFiles(["myapp.service"], False)`, then `manager.Manager.Reload()` |
+| `daemon-reload` | `manager.Manager.Reload()` |
+
+```python
+# run this as root
+>>> from pystemd.systemd1 import Manager, Unit
+>>> with Manager() as manager:
+...     manager.Manager.EnableUnitFiles(["myapp.service"], False, True)
+...     manager.Manager.Reload()  # systemctl enable does this daemon-reload for you
+...
+[True, [(b'symlink', b'/etc/systemd/system/multi-user.target.wants/myapp.service', b'/etc/systemd/system/myapp.service')]]
+>>> with Unit("myapp.service") as unit:
+...     unit.Unit.Start("replace")
+...
+b'/org/freedesktop/systemd1/job/102466'
+```
+
+A few things `systemctl` does for you:
+
+* **The arguments**: `EnableUnitFiles(units, runtime, force)`,
+  `DisableUnitFiles(units, runtime)` and `MaskUnitFiles(units, runtime, force)`.
+  `runtime=True` only lasts until the next reboot (the symlinks go to `/run`
+  instead of `/etc`), like `--runtime`; `force=True` replaces symlinks that are
+  in the way, like `--force`.
+* **Reload after enable, disable and mask**: they only change symlinks;
+  `Manager.Reload()` (`systemctl daemon-reload`) makes systemd see them now.
+* **Start, Stop and Restart don't wait**: they queue a job and return its path
+  right away. Check `unit.Unit.ActiveState` to know when the unit got there.
+  `"replace"` is the mode `systemctl` uses; `"fail"` refuses to override a
+  conflicting job that's already queued (the other modes are in
+  [org.freedesktop.systemd1(5)](https://www.freedesktop.org/software/systemd/man/latest/org.freedesktop.systemd1.html)).
+* **Permissions**: system units need root, otherwise you get
+  `DBusAccessDeniedError` (or `DBusInteractiveAuthorizationRequiredError`).
+  `DBus(interactive=True)` lets polkit ask for a password instead, when a polkit
+  agent is running (as in a desktop session). Your own user units don't need
+  root, through a user bus:
+
+```python
+from pystemd.dbuslib import DBus
+with DBus(user_mode=True) as bus, Manager(bus=bus) as manager:  # systemctl --user
+    manager.Manager.EnableUnitFiles(["myapp.service"], False, True)
+    manager.Manager.Reload()
+    Unit("myapp.service", bus=bus, _autoload=True).Unit.Start("replace")
+```
+
+[examples/manage_units.py](examples/manage_units.py) goes through all of them
+with a throwaway unit.
+
 Extras
 ------
 We also include `pystemd.run`, the spiritual port of systemd-run
