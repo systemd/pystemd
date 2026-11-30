@@ -6,9 +6,19 @@
 # the root directory of this source tree.
 #
 
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, Union
 
 from pystemd.dbuslib import apply_signature
 from pystemd.utils import x2char_star
+
+# What KNOWN_UNIT_SIGNATURES maps a property to: its D-Bus signature, or a
+# function (name, value) -> (name, signature, value) that converts it to
+# another property (e.g. RuntimeMaxSec in seconds -> RuntimeMaxUSec).
+# Union, not |: distro packages also run on Python 3.9.
+UnitSignature = Union[bytes, str, Callable[[bytes, Any], tuple[bytes, bytes, Any]]]
 
 # This is where we add the units and signatures, we steal most of this from
 # https://github.com/systemd/systemd/tree/master/src/core/ any of the dbus-*.c
@@ -18,7 +28,7 @@ from pystemd.utils import x2char_star
 # the signatute) or a callable that returns a tuple of key, signature, value.
 # please note that this is not recursive.
 
-KNOWN_UNIT_SIGNATURES = {
+KNOWN_UNIT_SIGNATURES: dict[bytes | str, UnitSignature] = {
     b"Service": b"s",
     b"Requires": b"as",
     b"Requisite": b"as",
@@ -412,11 +422,11 @@ KNOWN_UNIT_SIGNATURES = {
 class UnknownUnitPropertyError(KeyError):
     """A unit property missing from KNOWN_UNIT_SIGNATURES (still a KeyError)."""
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.args[0])  # KeyError would show the repr of the message
 
 
-def _signature(prop_name):
+def _signature(prop_name: bytes) -> UnitSignature:
     """The KNOWN_UNIT_SIGNATURES entry for `prop_name` (bytes), also found if
     it was added with a str key."""
     name = prop_name.decode(errors="replace")
@@ -431,7 +441,9 @@ def _signature(prop_name):
     return signature
 
 
-def signature_array(properties):
+def signature_array(
+    properties: Mapping[str | bytes, Any] | Iterable[tuple[str | bytes, Any]],
+) -> list[tuple[int, Any]]:
     """
     Encode `properties`, a dict or an iterable of (name, value) pairs, as a
     D-Bus a(sv), using each property's type from KNOWN_UNIT_SIGNATURES.
