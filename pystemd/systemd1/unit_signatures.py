@@ -428,16 +428,16 @@ class UnknownUnitPropertyError(KeyError):
 
 def _signature(prop_name: bytes) -> UnitSignature:
     """The KNOWN_UNIT_SIGNATURES entry for `prop_name`."""
-    signature = KNOWN_UNIT_SIGNATURES.get(prop_name)
-    if signature is None:
+    try:
+        return KNOWN_UNIT_SIGNATURES[prop_name]
+    except KeyError:
         name = prop_name.decode(errors="replace")
         raise UnknownUnitPropertyError(
             f"pystemd doesn't know the D-Bus type of unit property {name!r}: add "
             f"it with pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES"
             f'[b"{name}"] = b"<signature>" (see `busctl introspect '
             f"org.freedesktop.systemd1 <unit path>`), and please open an issue"
-        )
-    return signature
+        ) from None
 
 
 def signature_array(
