@@ -225,6 +225,7 @@ KNOWN_UNIT_SIGNATURES = {
     b"LimitRTTIME": b"t",
     b"LimitRTTIMESoft": b"t",
     # cgroup
+    b"DeviceAllow": b"a(ss)",  # [(device path or class, "r" / "w" / "m")], #119
     b"DevicePolicy": b"s",
     b"Slice": b"s",
     b"Delegate": b"b",
@@ -408,6 +409,30 @@ KNOWN_UNIT_SIGNATURES = {
 }
 
 
+class UnknownUnitPropertyError(KeyError):
+    """A unit property missing from KNOWN_UNIT_SIGNATURES (still a KeyError)."""
+
+    def __str__(self):
+        return str(self.args[0])  # KeyError would show the repr of the message
+
+
+def _signature(prop_name):
+    """The KNOWN_UNIT_SIGNATURES entry for `prop_name` (bytes), also found if
+    it was added with a str key."""
+    signature = KNOWN_UNIT_SIGNATURES.get(prop_name)
+    if signature is None:
+        signature = KNOWN_UNIT_SIGNATURES.get(prop_name.decode())
+    if signature is None:
+        name = prop_name.decode()
+        raise UnknownUnitPropertyError(
+            f"pystemd doesn't know the D-Bus type of unit property {name!r}: add "
+            f"it with pystemd.systemd1.unit_signatures.KNOWN_UNIT_SIGNATURES"
+            f'[b"{name}"] = b"<signature>" (see `busctl introspect '
+            f"org.freedesktop.systemd1 <unit path>`), and please open an issue"
+        )
+    return signature
+
+
 def signature_array(properties):
     """
     Encode `properties`, a dict or an iterable of (name, value) pairs, as a
@@ -417,10 +442,11 @@ def signature_array(properties):
     items = properties.items() if hasattr(properties, "items") else properties
     for prop_name, prop_value in items:
         prop_name = x2char_star(prop_name)
-        signature = KNOWN_UNIT_SIGNATURES[prop_name]
+        signature = _signature(prop_name)
 
         if callable(signature):
             prop_name, signature, prop_value = signature(prop_name, prop_value)
+        signature = x2char_star(signature)
 
         args += [(ord(b"r"), b"sv"), (ord(b"s"), prop_name)]
         args += [(ord(b"v"), signature)]

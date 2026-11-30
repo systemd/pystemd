@@ -98,6 +98,21 @@ def test_runtime_max_sec():
     assert unit.Service.ExecMainStatus != 0  # Should have non-zero exit
 
 
+def test_device_allow():
+    """DeviceAllow reaches systemd as a list of (device, permissions) (#119)"""
+    unit = pystemd.run(
+        [b"/bin/true"],
+        extra={b"DevicePolicy": b"closed", b"DeviceAllow": [(b"/dev/null", b"rw")]},
+        remain_after_exit=True,
+        wait=True,
+    )
+    try:
+        assert unit.Service.DevicePolicy == b"closed"
+        assert unit.Service.DeviceAllow == [(b"/dev/null", b"rw")]
+    finally:
+        unit.Unit.Stop(b"replace")
+
+
 def test_service_type_oneshot():
     """Test service_type parameter"""
     unit = pystemd.run(
