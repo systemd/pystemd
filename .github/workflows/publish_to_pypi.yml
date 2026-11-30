@@ -1,39 +1,126 @@
-name: Publish to PyPI
+# Builds the sdist on every PR and push to main, checks it installs (which
+# compiles the extensions against libsystemd) and passes the unit tests, and
+# publishes it:
+#   - to TestPyPI when run by hand (Actions > Build and publish > Run workflow),
+#   - to PyPI when a GitHub release is published, then attaches it to that
+#     release.
+# Publishing uses PyPI's Trusted Publishing: no token, but each index needs a
+# trusted publisher for this repo, this workflow (publish_to_pypi.yml) and the
+# job's environment (testpypi / pypi).
+name: Build and publish
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  main:
-    name: Publish artifacts
-    runs-on: ubuntu-latest
-
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up latest Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.15'
-
-      - name: Install latest pip, build, twine
+      - uses: actions/checkout@v7
+      - name: Check the release tag is v + pyproject.toml's version
+        # The version is bumped before the release; tagging without the bump
+        # would try to publish the previous version again.
+        if: github.event_name == 'release'
         run: |
-          python -m pip install --upgrade --disable-pip-version-check pip
-          python -m pip install --upgrade cython twine build wheel
-
-      - name: Install dependencies
-        run: sudo apt-get update
-      
-      - name: Install dependencies
-        run: sudo apt-get install -y libsystemd-dev
-
-      - name: Build wheel and source distributions
-        run: python setup.py sdist
-
-      - name: Upload to PyPI via Twine
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::release tag '$TAG' doesn't match pyproject.toml's version '$version' (expected 'v$version'): bump the version first, then tag"
+            exit 1
+          fi
         env:
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-        run: twine upload --verbose -u '__token__' dist/*
+          TAG: ${{ github.event.release.tag_name }}
+      - name: Install libsystemd headers
+        # setup.py reads libsystemd's version with pkg-config, even for the sdist
+        run: sudo apt-get update && sudo apt-get install -y libsystemd-dev pkg-config
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv build --sdist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  test-sdist:
+    name: Install the sdist and run the unit tests
+    needs: sdist
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+      - name: Install libsystemd headers
+        run: sudo apt-get update && sudo apt-get install -y libsystemd-dev pkg-config libxml2-dev libxslt1-dev
+      - uses: astral-sh/setup-uv@v10.3.3
+      - name: Install the sdist
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv" dist/pystemd-*.tar.gz pytest cstq
+      - name: Run the unit tests
+        # From outside the checkout, so `import pystemd` finds the installed
+        # package, not the source folder.
+        working-directory: ${{ runner.temp }}
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest -ra "$GITHUB_WORKSPACE/tests"'
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: [sdist, test-sdist]
+    runs-on: ubuntu-24.04
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/pystemd/
+    permissions:
+      id-token: write   # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ dist/*
+
+  publish-pypi:
+    name: Publish to PyPI
+    if: github.event_name == 'release'
+    needs: [sdist, test-sdist]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pystemd/
+    permissions:
+      id-token: write   # Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv publish --trusted-publishing always dist/*
+
+  github-release:
+    # The file PyPI accepted, attached to the release that triggered this run.
+    name: Attach to the GitHub release
+    if: github.event_name == 'release'
+    needs: publish-pypi
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # upload release assets
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+      - run: gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
