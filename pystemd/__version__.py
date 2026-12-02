@@ -12,6 +12,6 @@ import sys
 
 # during development this version is always at least "one up" the
 # latest release.
-__version__ = "0.15.3"
+__version__ = "0.16.0"
 
 sys.modules[__name__] = __version__  # type: ignore
