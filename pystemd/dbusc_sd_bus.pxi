@@ -1,0 +1,145 @@
+# cython: language_level=3
+#
+# Copyright (c) 2017-present, Facebook, Inc.
+# All rights reserved.
+#
+# This source code is licensed under the license found in the LICENSE file in
+# the root directory of this source tree.
+#
+
+# systemd/sd-bus.h (included by dbusc.pxd).
+
+cdef extern from "systemd/sd-bus.h":
+  ctypedef struct sd_bus:
+    pass
+
+  ctypedef struct sd_bus_message:
+    pass
+
+  ctypedef struct sd_bus_slot:
+    pass
+
+  ctypedef struct sd_bus_error:
+    char *name
+    char *message
+    int _need_free
+
+  ctypedef int (*sd_bus_message_handler_t)(
+    sd_bus_message *m,
+    void *userdata,
+    sd_bus_error *ret_error
+  ) except -1
+
+  int sd_bus_open_user(sd_bus **ret)
+  int sd_bus_open_system(sd_bus **ret)
+  int sd_bus_open_system_remote(sd_bus **ret, const char *host)
+  int sd_bus_open_system_machine(sd_bus **ret, const char *machine)
+
+  int sd_bus_default_user(sd_bus **ret)
+
+  int sd_bus_new(sd_bus **ret)
+  int sd_bus_set_address(sd_bus *bus, const char *address)
+  int sd_bus_set_bus_client(sd_bus *bus, int b)
+  int sd_bus_get_address(sd_bus *bus, const char **address)
+  int sd_bus_start(sd_bus *ret)
+
+  int sd_bus_call(sd_bus *bus, sd_bus_message *m, uint64_t usec, sd_bus_error *ret_error, sd_bus_message **reply)
+  int sd_bus_call_method(
+    sd_bus *bus,
+    const char *destination,
+    const char *path,
+    const char *interface,
+    const char *member,
+    sd_bus_error *ret_error,
+    sd_bus_message **reply,
+    const char *types, ...)
+
+  int sd_bus_get_property_string(
+    sd_bus *bus,
+    char *destination,
+    char *path,
+    char *interface,
+    char *member,
+    sd_bus_error *ret_error,
+    char **ret)
+
+  int sd_bus_get_property(
+    sd_bus *bus,
+    const char *destination,
+    const char *path,
+    const char *interface,
+    const char *member,
+    sd_bus_error *ret_error,
+    sd_bus_message **reply,
+    const char *type)
+
+  int sd_bus_get_fd(sd_bus *bus)
+  int sd_bus_get_unique_name(sd_bus *bus, const char **unique)
+  int sd_bus_process(sd_bus *bus, sd_bus_message **r)
+  int sd_bus_wait(sd_bus *bus, uint64_t timeout_usec)
+  void sd_bus_error_free(sd_bus_error *e)
+  sd_bus *sd_bus_unref(sd_bus *bus)
+  void sd_bus_close(sd_bus *bus)
+
+  int sd_bus_message_new_method_call(
+    sd_bus *bus,
+    sd_bus_message **m,
+    const char *destination,
+    const char *path,
+    const char *interface,
+    const char *member)
+
+  int sd_bus_message_peek_type(
+    sd_bus_message *m,
+    char *type,
+    const char **contents)
+
+  int sd_bus_message_enter_container(sd_bus_message *m, char type, const char *contents)
+  int sd_bus_message_exit_container(sd_bus_message *m)
+  int sd_bus_message_open_container(sd_bus_message *m, char type, const char *contents)
+  int sd_bus_message_close_container(sd_bus_message *m)
+  int sd_bus_message_read(sd_bus_message *m, const char *types, ...)
+  int sd_bus_message_read_basic(sd_bus_message *m, char type, void *p)
+  int sd_bus_message_append(sd_bus_message *m, const char *types, ...)
+  int sd_bus_message_append_array(sd_bus_message *m, char type, const void *ptr, size_t size)
+
+  int sd_bus_message_is_signal(sd_bus_message *m, const char *interface, const char *member)
+  int sd_bus_message_is_method_call(sd_bus_message *m, const char *interface, const char *member)
+  int sd_bus_message_is_method_error(sd_bus_message *m, const char *name)
+  int sd_bus_message_is_empty(sd_bus_message *m)
+
+  int sd_bus_message_get_type(sd_bus_message *m, uint8_t *type)
+  int sd_bus_message_get_cookie(sd_bus_message *m, uint64_t *cookie)
+  int sd_bus_message_get_reply_cookie(sd_bus_message *m, uint64_t *cookie)
+  int sd_bus_message_get_priority(sd_bus_message *m, int64_t *priority)
+
+  int sd_bus_message_get_monotonic_usec(sd_bus_message *m, uint64_t *usec)
+  int sd_bus_message_get_realtime_usec(sd_bus_message *m, uint64_t *usec)
+  int sd_bus_message_get_seqnum(sd_bus_message *m, uint64_t* seqnum)
+
+  const char *sd_bus_message_get_signature(sd_bus_message *m, int complete)
+  const char *sd_bus_message_get_path(sd_bus_message *m)
+  const char *sd_bus_message_get_interface(sd_bus_message *m)
+  const char *sd_bus_message_get_member(sd_bus_message *m)
+  const char *sd_bus_message_get_destination(sd_bus_message *m)
+  const char *sd_bus_message_get_sender(sd_bus_message *m)
+
+  sd_bus_message* sd_bus_message_ref(sd_bus_message *m)
+  sd_bus_message* sd_bus_message_unref(sd_bus_message *m)
+
+  int sd_bus_path_encode(char* prefix, char* external_id, char **ret_path)
+  int sd_bus_path_decode(char* path, char* prefix, char **ret_external_id)
+
+  int sd_bus_set_allow_interactive_authorization(sd_bus *bus, int b);
+  int sd_bus_get_allow_interactive_authorization(sd_bus *bus);
+
+  int sd_bus_match_signal(
+    sd_bus *bus,
+    sd_bus_slot **ret,
+    const char *sender,
+    const char *path,
+    const char *interface,
+    const char *member,
+    sd_bus_message_handler_t callback,
+    void *userdata
+  )
