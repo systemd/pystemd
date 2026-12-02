@@ -333,8 +333,6 @@ You'll need to have:
 * Python headers: Just use your distro's package (e.g. python-dev).
 * systemd headers: Chances are you already have this. Normally, it is called
 `libsystemd-dev` or `systemd-devel`. You need to have at least v237.
-Please note that CentOS 7 ships with version 219. To work around this, please read
-  [this](_docs/centos7.md).
 * systemd library: check if `pkg-config --cflags --libs libsystemd` returns
 `-lsystemd` if not you can install `systemd-libs` or
 `libsystemd` depending on your distribution, version needs to be at least
