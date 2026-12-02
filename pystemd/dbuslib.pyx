@@ -546,29 +546,26 @@ cdef class DBus:
       https://github.com/systemd/pystemd/blob/master/examples/monitor.py
       """
 
-      IF LIBSYSTEMD_VERSION < 237:
-          raise DBusError(-1, None, "sd_bus_match_signal not available in libsystemd v%d" % LIBSYSTEMD_VERSION)
-      ELSE:
-          cdef int r
+      cdef int r
 
-          # sd-bus gets a borrowed pointer: keep the tuple alive with the bus
-          handler_data = (callback, userdata)
+      # sd-bus gets a borrowed pointer: keep the tuple alive with the bus
+      handler_data = (callback, userdata)
 
-          r = dbusc.sd_bus_match_signal(
-            self.bus,
-            NULL,
-            _b2c(x2char_star(sender)),
-            _b2c(x2char_star(path)),
-            _b2c(x2char_star(interface)),
-            _b2c(x2char_star(member)),
-            match_signal_callback_handler,
-            <void*> handler_data
-          )
+      r = dbusc.sd_bus_match_signal(
+        self.bus,
+        NULL,
+        _b2c(x2char_star(sender)),
+        _b2c(x2char_star(path)),
+        _b2c(x2char_star(interface)),
+        _b2c(x2char_star(member)),
+        match_signal_callback_handler,
+        <void*> handler_data
+      )
 
-          if r < 0:
-              raise DBusError(r, None, "Failed to add signal match")
+      if r < 0:
+          raise DBusError(r, None, "Failed to add signal match")
 
-          self._signal_callbacks.append(handler_data)
+      self._signal_callbacks.append(handler_data)
 
     # Direct interface to sd_bus_<methods>
 

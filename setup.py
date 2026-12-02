@@ -16,13 +16,17 @@ from pathlib import Path
 from setuptools import setup
 from setuptools.extension import Extension
 
-compile_time_env = {"LIBSYSTEMD_VERSION": 500}
+# The oldest libsystemd we support: Ubuntu 22.04's. Debian 12 and CentOS Stream 9
+# have 252.
+MIN_LIBSYSTEMD_VERSION = 249
 
 try:
-    compile_time_env["LIBSYSTEMD_VERSION"] = int(
-        subprocess.check_output(["pkg-config", "--modversion", "libsystemd"])
-    )
     # Extension has no means to interrogate pkg-config: https://bugs.python.org/issue28207#msg277413
+    libsystemd_version = subprocess.check_output(
+        ["pkg-config", "--modversion", "libsystemd"], text=True
+    ).strip()
+    # usually a plain number ("259"), sometimes with a point release ("257.1")
+    libsystemd_major = int(libsystemd_version.split(".")[0])
 except FileNotFoundError:
     sys.exit(
         '"pkg-config" command could not be found. Please ensure "pkg-config" is installed into your PATH.'
@@ -33,7 +37,15 @@ except subprocess.CalledProcessError as e:
         % " ".join(e.cmd)
     )
 except ValueError:
-    sys.exit("libsystemd version returned by pkg-config is not a plain integer!")
+    sys.exit(
+        f"Can't read the libsystemd version pkg-config returned: {libsystemd_version!r}"
+    )
+
+if libsystemd_major < MIN_LIBSYSTEMD_VERSION:
+    sys.exit(
+        f"pystemd needs libsystemd >= {MIN_LIBSYSTEMD_VERSION}, but pkg-config found "
+        f"{libsystemd_version}. Please install a newer libsystemd-dev / systemd-devel."
+    )
 
 # Use C extensions if respective files are present. Else let Cython modules be
 # compiled to C code. The latter is the case when using a clone of the git
@@ -50,7 +62,6 @@ else:
 
         external_modules = cythonize(
             [Extension("*", ["pystemd/*.pyx"], libraries=["systemd"])],
-            compile_time_env=compile_time_env,
         )
     except (ImportError, ModuleNotFoundError):
         # If we're just asking for the version, we don't actually need Cython
