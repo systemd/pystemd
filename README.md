@@ -50,7 +50,7 @@ systemd interfaces:
     In [10]: unit.Unit.ActiveState
     Out[10]: b'active'
 
-    In [11]: unit.Service.GetProcesses() # requires systemd v238 and above
+    In [11]: unit.Service.GetProcesses()
     Out[11]:
     [(b'/system.slice/postfix.service',
         1754222,
