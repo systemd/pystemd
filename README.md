@@ -332,11 +332,11 @@ You'll need to have:
 
 * Python headers: Just use your distro's package (e.g. python-dev).
 * systemd headers: Chances are you already have this. Normally, it is called
-`libsystemd-dev` or `systemd-devel`. You need to have at least v237.
+`libsystemd-dev` or `systemd-devel`. You need to have at least v249.
 * systemd library: check if `pkg-config --cflags --libs libsystemd` returns
 `-lsystemd` if not you can install `systemd-libs` or
 `libsystemd` depending on your distribution, version needs to be at least
-v237.
+v249.
 * gcc: or any compiler that `setup.py` will accept.
 * [`pkg-config`](https://www.freedesktop.org/wiki/Software/pkg-config/) command. Depending on your distro, the package is called "pkg-config", "pkgconfig" or a compatible substitute like "pkgconf"
 

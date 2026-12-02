@@ -6,6 +6,7 @@ the one you find pypi, but its the one in development.
 
 dev
 =====
+* Require libsystemd >= 249 (Ubuntu 22.04; Debian 12 and CentOS Stream 9 have 252): `setup.py` stops with a clear message on older versions, and the code paths for libsystemd < 237 are gone
 
 0.16.0
 =====

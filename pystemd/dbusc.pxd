@@ -169,6 +169,17 @@ cdef extern from "systemd/sd-bus.h":
   int sd_bus_set_allow_interactive_authorization(sd_bus *bus, int b);
   int sd_bus_get_allow_interactive_authorization(sd_bus *bus);
 
+  int sd_bus_match_signal(
+    sd_bus *bus,
+    sd_bus_slot **ret,
+    const char *sender,
+    const char *path,
+    const char *interface,
+    const char *member,
+    sd_bus_message_handler_t callback,
+    void *userdata
+  )
+
 
 
 cdef extern from "systemd/sd-bus-protocol.h":
@@ -219,7 +230,3 @@ cdef union basic_data:
 
 cdef extern from 'stdbool.h':
   pass
-
-# We may not need this since this file is just to declare where things are.
-IF LIBSYSTEMD_VERSION >= 237:
-  include "dbusc_v237.pxi"
