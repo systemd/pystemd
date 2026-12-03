@@ -86,6 +86,7 @@ setup(
         "pystemd.__pyinstaller",
     ],
     ext_modules=external_modules,
+    include_package_data=False,
     package_data={
         # py.typed: tell type checkers to use the .pyi stubs (PEP 561)
         "pystemd": ["py.typed"]
