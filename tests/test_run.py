@@ -3,10 +3,12 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 from unittest.mock import MagicMock, patch
 
 import pystemd.DBus
+import pystemd.machine1
 import pystemd.run
 from pystemd.exceptions import PystemdRunError
 
@@ -93,3 +95,74 @@ class TestRunCollect(unittest.TestCase):
                 collect=True,
                 raise_on_fail=True,
             )
+
+
+@patch.object(run_module, "Unit")
+@patch.object(run_module, "SDManager")
+@patch.object(run_module, "DBusMachine")
+@patch.object(run_module, "DBus")
+class TestRunPty(unittest.TestCase):
+    def setUp(self) -> None:
+        # run() copies the window size of stdout, so stdout is a terminal too
+        self.stdout_master, self.stdout = os.openpty()
+
+    def tearDown(self) -> None:
+        os.close(self.stdout_master)
+        os.close(self.stdout)
+
+    def assert_closed(self, *fds: int) -> None:
+        for fd in fds:
+            with self.assertRaises(OSError, msg=f"fd {fd} is still open"):
+                os.fstat(fd)
+
+    def run_with_pty(self, SDManager: MagicMock, **kwargs: object) -> dict:
+        run_module.run(
+            ["/bin/true"], user_mode=False, pty=True, stdout=self.stdout, **kwargs
+        )
+        manager = SDManager.return_value.__enter__.return_value
+        (_name, _mode, properties), _ = manager.Manager.StartTransientUnit.call_args
+        return properties
+
+    def test_local_pty_fds_are_closed(self, DBus, DBusMachine, SDManager, Unit) -> None:
+        ptys = []
+        real_openpty = run_module.ptylib.openpty
+
+        def openpty():
+            ptys.append(real_openpty())
+            return ptys[-1]
+
+        with patch.object(run_module.ptylib, "openpty", side_effect=openpty):
+            properties = self.run_with_pty(SDManager)
+
+        self.assertEqual(len(ptys), 1)
+        self.assertTrue(properties[b"TTYPath"].startswith(b"/dev/pts/"))
+        self.assert_closed(*ptys[0])
+
+    def test_machine_pty_follower_is_held_and_closed(
+        self, DBus, DBusMachine, SDManager, Unit
+    ) -> None:
+        # machine1 hands out the pty master, the follower is only known by path
+        master, follower = os.openpty()
+        path = os.ttyname(follower).encode()
+        os.close(follower)
+        followers = []
+        real_ioctl = run_module.fcntl.ioctl
+
+        def ioctl(fd, request, arg=0, *args):
+            result = real_ioctl(fd, request, arg, *args)
+            if request == run_module.TIOCGPTPEER:
+                self.assertEqual(os.ttyname(result).encode(), path)
+                followers.append(result)
+            return result
+
+        with (
+            patch.object(pystemd.machine1, "Machine") as Machine,
+            patch.object(run_module.fcntl, "ioctl", side_effect=ioctl),
+        ):
+            m = Machine.return_value.__enter__.return_value
+            m.Machine.OpenPTY.return_value = (master, path)
+            properties = self.run_with_pty(SDManager, machine=b"container")
+
+        self.assertEqual(properties[b"TTYPath"], path)
+        self.assertEqual(len(followers), 1)
+        self.assert_closed(master, *followers)

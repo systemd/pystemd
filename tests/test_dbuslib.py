@@ -8,6 +8,7 @@
 #
 
 import errno
+import os
 import pathlib
 import socket
 import tempfile
@@ -24,6 +25,7 @@ from pystemd.dbuslib import (
     DBusMachine,
     DbusMessage,
     DBusRemote,
+    apply_signature,
     path_decode,
     path_encode,
 )
@@ -86,6 +88,38 @@ class TestDBusLifecycle(TestCase):
         for cls in (DBusMachine, DBusRemote):
             for name in ("host", b"host"):
                 cls(name).close()
+
+
+class TestUnixFd(TestCase):
+    def test_received_fd_is_open_and_owned_by_the_caller(self):
+        # GetConnectionCredentials() returns a pidfd as ProcessFD on dbus-broker
+        # and recent dbus-daemon; sd-bus closes it when the reply is freed.
+        bus = DBus()
+        try:
+            bus.open()
+            credentials = bus.call_method(
+                b"org.freedesktop.DBus",
+                b"/org/freedesktop/DBus",
+                b"org.freedesktop.DBus",
+                b"GetConnectionCredentials",
+                apply_signature(b"s", [b"org.freedesktop.DBus"]),
+            ).body
+        except DBusBaseError as e:
+            self.skipTest(f"no system bus: {e}")
+        finally:
+            bus.close()
+
+        if b"ProcessFD" not in credentials:
+            self.skipTest("the bus doesn't return ProcessFD")
+
+        fd = credentials[b"ProcessFD"]
+        try:
+            with open(f"/proc/self/fdinfo/{fd}") as fdinfo:
+                pid = [line.split()[1] for line in fdinfo if line.startswith("Pid:")]
+            self.assertEqual(pid, [str(credentials[b"ProcessID"])])
+            self.assertFalse(os.get_inheritable(fd))
+        finally:
+            os.close(fd)
 
 
 class TestDBusError(TestCase):

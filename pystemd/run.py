@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+import platform
 import pty as ptylib
 import struct
 import sys
@@ -26,6 +27,14 @@ from pystemd.exceptions import PystemdRunError
 from pystemd.systemd1 import Manager as SDManager
 from pystemd.systemd1 import Unit
 from pystemd.utils import random_unit_name, x2char_star, x2cmdlist
+
+# Linux >= 4.13, termios doesn't have it: _IO('T', 0x41), _IOC_NONE is 1 << 29
+# on these architectures.
+TIOCGPTPEER = getattr(termios, "TIOCGPTPEER", None) or (
+    0x20005441
+    if platform.machine().startswith(("alpha", "mips", "ppc", "sparc"))
+    else 0x5441
+)
 
 EXIT_SUBSTATES = (b"exited", b"failed", b"dead")
 USER_MODE = os.getuid() != 0
@@ -196,10 +205,19 @@ def run(
             if machine:
                 with pystemd.machine1.Machine(machine) as m:
                     pty_master, pty_path = m.Machine.OpenPTY()
+                ctexit.callback(os.close, pty_master)
+                # the pty belongs to the machine, pty_path may not exist here:
+                # open the follower through the master.
+                pty_follower = fcntl.ioctl(
+                    pty_master, TIOCGPTPEER, os.O_RDWR | os.O_NOCTTY
+                )
             else:
                 pty_master, pty_follower = ptylib.openpty()
-                pty_path = os.ttyname(pty_follower).encode()
                 ctexit.callback(os.close, pty_master)
+                pty_path = os.ttyname(pty_follower).encode()
+            # reading the master fails with EIO while no follower is open, e.g.
+            # before the command opens the pty: keep one open until we're done.
+            ctexit.callback(os.close, pty_follower)
 
         if slice_:
             unit_properties[b"Slice"] = x2char_star(slice_)
