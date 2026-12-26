@@ -121,7 +121,9 @@ def run(
             has finished, also if true, this methods will return
             pystemd.systemd1.Unit object. defaults to False and this method
             returns None and the unit will be gone as soon as is done.
-        collect: Unload unit after it ran, even when failed.
+        collect: Unload unit after it ran, even when failed. With wait=True,
+            the unit is unloaded when this method returns, so `raise_on_fail`
+            can read its exit status, but the returned unit is already gone.
         raise_on_fail: Will raise a PystemdRunError is cmd exit with non 0
             status code, it won't take affect unless you set wait=True,
             defaults to False.
@@ -265,6 +267,10 @@ def run(
                 b"ExecStopPost": stop_post_cmd or None,
                 b"RemainAfterExit": remain_after_exit,
                 b"CollectMode": b"inactive-or-failed" if collect else None,
+                # with collect, systemd unloads the unit as soon as it exits,
+                # before we can read its exit status: hold a reference to it
+                # until our bus is closed, when run() returns.
+                b"AddRef": True if collect and wait else None,
                 b"WorkingDirectory": cwd,
                 b"User": user,
                 b"Delegate": delegate,

@@ -7,6 +7,8 @@ the one you find pypi, but its the one in development.
 dev
 =====
 * Require libsystemd >= 249 (Ubuntu 22.04; Debian 12 and CentOS Stream 9 have 252): `setup.py` stops with a clear message on older versions, and the code paths for libsystemd < 237 are gone
+* Fix `pystemd.run(wait=True, collect=True, raise_on_fail=True)` not raising when the command fails: the unit was unloaded before its exit status was read (#36)
+* Add `AddRef` to systemd1 KNOWN_UNIT_SIGNATURES
 
 0.16.0
 =====

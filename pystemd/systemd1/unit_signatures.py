@@ -68,6 +68,9 @@ KNOWN_UNIT_SIGNATURES: dict[bytes, UnitSignature] = {
     b"SuccessAction": b"s",
     b"RebootArgument": b"s",
     b"CollectMode": b"s",
+    # transient units only: keep the unit loaded while the D-Bus client that
+    # created it is connected, even if CollectMode would unload it.
+    b"AddRef": b"b",
     b"User": b"s",
     b"Type": b"s",
     b"Group": b"s",
