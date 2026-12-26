@@ -695,7 +695,9 @@ cdef cast_data_to(dbusc.basic_data basic, cast_type):
   elif cast_type == dbusc.SD_BUS_TYPE_SIGNATURE:
     return basic.string
   elif cast_type == dbusc.SD_BUS_TYPE_UNIX_FD:
-    return basic.i
+    # the fd belongs to the message, and is closed when the message is freed:
+    # return a copy, owned by the caller (non-inheritable, like os.open()).
+    return os.dup(basic.i)
 
 # Parsing argument library
 

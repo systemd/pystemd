@@ -9,6 +9,7 @@ dev
 * Require libsystemd >= 249 (Ubuntu 22.04; Debian 12 and CentOS Stream 9 have 252): `setup.py` stops with a clear message on older versions, and the code paths for libsystemd < 237 are gone
 * Fix `pystemd.run(wait=True, collect=True, raise_on_fail=True)` not raising when the command fails: the unit was unloaded before its exit status was read (#36)
 * Add `AddRef` to systemd1 KNOWN_UNIT_SIGNATURES
+* Fix file descriptors received over D-Bus (`h`, e.g. `Machine.OpenPTY()`, logind's `Inhibit()`, `ProcessFD` in `GetConnectionCredentials()`) being already closed when returned, and their number possibly reused by another file: pystemd returns a copy, which the caller owns and must close
 
 0.16.0
 =====

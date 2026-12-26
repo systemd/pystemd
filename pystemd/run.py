@@ -199,7 +199,7 @@ def run(
             else:
                 pty_master, pty_follower = ptylib.openpty()
                 pty_path = os.ttyname(pty_follower).encode()
-                ctexit.callback(os.close, pty_master)
+            ctexit.callback(os.close, pty_master)
 
         if slice_:
             unit_properties[b"Slice"] = x2char_star(slice_)
