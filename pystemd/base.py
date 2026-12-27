@@ -130,7 +130,17 @@ class SDObject(object):
                 self, interface_name
             )
 
-            if interface_name.startswith(decoded_destination):
+            if interface_name == decoded_destination:
+                # e.g. org.freedesktop.hostname1 on org.freedesktop.hostname1:
+                # name it after the last component, obj.hostname1. "" was the
+                # attribute used before, keep it for compatibility.
+                setattr(
+                    self,
+                    interface_name.rsplit(".", 1)[-1],
+                    self._interfaces[interface_name],
+                )
+                setattr(self, "", self._interfaces[interface_name])
+            elif interface_name.startswith(decoded_destination + "."):
                 setattr(
                     self,
                     interface_name[len(decoded_destination) + 1 :],

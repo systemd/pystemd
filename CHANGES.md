@@ -12,6 +12,8 @@ dev
 * Fix file descriptors received over D-Bus (`h`, e.g. `Machine.OpenPTY()`, logind's `Inhibit()`, `ProcessFD` in `GetConnectionCredentials()`) being already closed when returned, and their number possibly reused by another file: pystemd returns a copy, which the caller owns and must close
 * Fix `pystemd.run(machine=..., pty=True)` using an already closed pty, and losing the command's output: nothing held the pty's follower open, so reading it failed with EIO
 * Fix `pystemd.run(pty=True)` leaking the pty's follower file descriptor
+* Fix `SDObject` attaching an interface named like its destination (e.g. `org.freedesktop.hostname1`, or `org.freedesktop.DBus` on `pystemd.DBus.Manager`) as an attribute named `""`: it is now named after the last component (`obj.hostname1`, `obj.DBus`), `getattr(obj, "")` still works
+* Fix `SDObject` attaching interfaces that only share a prefix with the destination (e.g. `org.freedesktop.login10` on `org.freedesktop.login1`) under a truncated name
 
 0.16.0
 =====

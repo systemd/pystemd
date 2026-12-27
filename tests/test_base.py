@@ -70,6 +70,52 @@ class TestLoad(TestCase):
             obj.I1.meth1("arg1", "extra args")
 
 
+class TestInterfaceNames(TestCase):
+    def load(self, destination, *interfaces):
+        xml = etree.fromstring(
+            "<node>%s</node>"
+            % "".join(f"<interface name='{name}'></interface>" for name in interfaces)
+        )
+        obj = SDObject(destination, b"/path", bus=MagicMock())
+        obj.get_introspect_xml = lambda: xml
+        obj.load()
+        return obj
+
+    def test_interface_named_like_destination(self):
+        obj = self.load(
+            b"org.freedesktop.hostname1",
+            "org.freedesktop.hostname1",
+            "org.freedesktop.DBus.Properties",
+        )
+        interface = obj._interfaces["org.freedesktop.hostname1"]
+        self.assertIs(obj.hostname1, interface)
+        self.assertIs(getattr(obj, ""), interface)  # compatibility
+        self.assertIs(
+            obj.Properties, obj._interfaces["org.freedesktop.DBus.Properties"]
+        )
+
+    def test_dbus_daemon_interfaces(self):
+        obj = self.load(
+            b"org.freedesktop.DBus",
+            "org.freedesktop.DBus",
+            "org.freedesktop.DBus.Introspectable",
+            "org.freedesktop.DBus.Properties",
+        )
+        self.assertIs(obj.DBus, obj._interfaces["org.freedesktop.DBus"])
+        self.assertIs(
+            obj.Introspectable, obj._interfaces["org.freedesktop.DBus.Introspectable"]
+        )
+        self.assertIs(
+            obj.Properties, obj._interfaces["org.freedesktop.DBus.Properties"]
+        )
+
+    def test_interface_sharing_a_prefix_with_destination(self):
+        # org.freedesktop.login10 is not under org.freedesktop.login1
+        obj = self.load(b"org.freedesktop.login1", "org.freedesktop.login10")
+        self.assertIn("org.freedesktop.login10", obj._interfaces)
+        self.assertNotIn("0", vars(obj))
+
+
 class TestGetItem(TestCase):
     def setUp(self):
         super().setUp()
